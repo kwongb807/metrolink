@@ -1,0 +1,7 @@
+cd h-drive/Metrolink
+git status
+git add -A  /  git add [filename]
+git commit -m "[message; what you did etc]"
+prompt config email name
+retry commit
+git push origin main
