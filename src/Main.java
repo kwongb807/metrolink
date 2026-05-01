@@ -1,8 +1,6 @@
 import java.util.*;
-import java.io.*;
 
 public class Main {
-
     public static void main(String[] args) {
         try {
             Network network = CSVReader.loadNetwork("data/Metrolink_times_linecolour.csv");
@@ -11,7 +9,6 @@ public class Main {
             String start;
             String end;
 
-            // get valid start
             do {
                 System.out.print("Enter start station: ");
                 start = scanner.nextLine().trim();
@@ -21,7 +18,6 @@ public class Main {
                 }
             } while (!network.hasStation(start));
 
-            // get valid end
             do {
                 System.out.print("Enter end station: ");
                 end = scanner.nextLine().trim();
@@ -34,6 +30,19 @@ public class Main {
             System.out.println("\nValid input received:");
             System.out.println("Start: " + start);
             System.out.println("End: " + end);
+
+            JourneyPlanner planner = new JourneyPlanner(network);
+            List<String> route = planner.findAnyRoute(start, end);
+
+            System.out.println("\nRoute:");
+
+            if (route.isEmpty()) {
+                System.out.println("No route found.");
+            } else {
+                for (String station : route) {
+                    System.out.println(station);
+                }
+            }
 
             scanner.close();
 

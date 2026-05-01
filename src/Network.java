@@ -15,6 +15,10 @@ public class Network {
         return adjacency.containsKey(station);
     }
 
+    public List<Connection> getConnections(String station) {
+        return adjacency.getOrDefault(station, new ArrayList<>());
+    }
+
     public Set<String> getAllStations() {
         return adjacency.keySet();
     }
