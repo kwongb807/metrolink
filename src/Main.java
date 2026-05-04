@@ -32,16 +32,36 @@ public class Main {
             System.out.println("End: " + end);
 
             JourneyPlanner planner = new JourneyPlanner(network);
-            List<String> route = planner.findAnyRoute(start, end);
 
-            System.out.println("\nRoute:");
+            RouteResult result = planner.findShortestRoute(start, end);
+            List<RouteStep> route = result.getSteps();
+
+            System.out.println("\nShortest-time route:");
 
             if (route.isEmpty()) {
                 System.out.println("No route found.");
             } else {
-                for (String station : route) {
-                    System.out.println(station);
+                String previousLine = null;
+
+                for (RouteStep step : route) {
+                    String line = step.getLine();
+
+                    if (line != null && previousLine != null && !line.equals(previousLine)) {
+                        System.out.println("*** Change line to " + line + " line ***");
+                    }
+
+                    if (line == null) {
+                        System.out.println(step.getStation());
+                    } else {
+                        System.out.println(step.getStation() + " on " + line + " line");
+                    }
+
+                    if (line != null) {
+                        previousLine = line;
+                    }
                 }
+
+                System.out.println("\nOverall Journey Time (mins) = " + result.getTotalTime());
             }
 
             scanner.close();
