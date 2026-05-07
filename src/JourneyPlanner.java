@@ -50,67 +50,154 @@ public class JourneyPlanner {
         return route;
     }
 
-    public RouteResult findShortestRoute(String start, String end) {
-        Map<String, Double> distance = new HashMap<>();
-        Map<String, String> parentStation = new HashMap<>();
-        Map<String, String> parentLine = new HashMap<>();
-        Map<String, String> currentLineAtStation = new HashMap<>();
+    public RouteResult findShortestTimeRoute(String start, String end) {
+        return dijkstra(start, end, true);
+    }
 
-        PriorityQueue<String> queue = new PriorityQueue<>(
-            Comparator.comparingDouble(station -> distance.getOrDefault(station, Double.MAX_VALUE))
-        );
+    public RouteResult findFewestChangesRoute(String start, String end) {
+        return dijkstra(start, end, false);
+    }
 
-        distance.put(start, 0.0);
-        parentStation.put(start, null);
-        currentLineAtStation.put(start, null);
-        queue.add(start);
+    private RouteResult dijkstra(String start, String end, boolean shortestTimeMode) {
+        PriorityQueue<Node> queue = new PriorityQueue<>((a, b) -> {
+            if (shortestTimeMode) {
+                return Double.compare(a.time, b.time);
+            }
+
+            if (a.changes != b.changes) {
+                return Integer.compare(a.changes, b.changes);
+            }
+
+            return Double.compare(a.time, b.time);
+        });
+
+        Map<State, Double> bestTime = new HashMap<>();
+        Map<State, Integer> bestChanges = new HashMap<>();
+        Map<State, State> parent = new HashMap<>();
+
+        State startState = new State(start, null);
+
+        bestTime.put(startState, 0.0);
+        bestChanges.put(startState, 0);
+        queue.add(new Node(startState, 0.0, 0));
+
+        State bestEndState = null;
 
         while (!queue.isEmpty()) {
-            String current = queue.poll();
+            Node currentNode = queue.poll();
+            State currentState = currentNode.state;
 
-            if (current.equals(end)) {
+            if (currentState.station.equals(end)) {
+                bestEndState = currentState;
                 break;
             }
 
-            String currentLine = currentLineAtStation.get(current);
-
-            for (Connection connection : network.getConnections(current)) {
-                String next = connection.getTo();
+            for (Connection connection : network.getConnections(currentState.station)) {
+                String nextStation = connection.getTo();
                 String nextLine = connection.getLine();
 
+                int extraChange = 0;
                 double extraTime = connection.getTime();
 
-                if (currentLine != null && !currentLine.equals(nextLine)) {
+                if (currentState.line != null && !currentState.line.equals(nextLine)) {
+                    extraChange = 1;
                     extraTime += 2.0;
                 }
 
-                double newDistance = distance.get(current) + extraTime;
+                State nextState = new State(nextStation, nextLine);
 
-                if (newDistance < distance.getOrDefault(next, Double.MAX_VALUE)) {
-                    distance.put(next, newDistance);
-                    parentStation.put(next, current);
-                    parentLine.put(next, nextLine);
-                    currentLineAtStation.put(next, nextLine);
-                    queue.add(next);
+                double newTime = currentNode.time + extraTime;
+                int newChanges = currentNode.changes + extraChange;
+
+                boolean shouldUpdate = false;
+
+                if (!bestTime.containsKey(nextState)) {
+                    shouldUpdate = true;
+                } else if (shortestTimeMode) {
+                    shouldUpdate = newTime < bestTime.get(nextState);
+                } else {
+                    int oldChanges = bestChanges.get(nextState);
+                    double oldTime = bestTime.get(nextState);
+
+                    shouldUpdate = newChanges < oldChanges ||
+                            (newChanges == oldChanges && newTime < oldTime);
+                }
+
+                if (shouldUpdate) {
+                    bestTime.put(nextState, newTime);
+                    bestChanges.put(nextState, newChanges);
+                    parent.put(nextState, currentState);
+                    queue.add(new Node(nextState, newTime, newChanges));
                 }
             }
         }
 
-        if (!distance.containsKey(end)) {
-            return new RouteResult(new ArrayList<>(), 0);
+        if (bestEndState == null) {
+            return new RouteResult(new ArrayList<>(), 0.0, 0);
         }
 
-        List<RouteStep> steps = new ArrayList<>();
-        String current = end;
+        List<State> states = new ArrayList<>();
+        State current = bestEndState;
 
         while (current != null) {
-            String line = parentLine.get(current);
-            steps.add(new RouteStep(current, line));
-            current = parentStation.get(current);
+            states.add(current);
+            current = parent.get(current);
         }
 
-        Collections.reverse(steps);
+        Collections.reverse(states);
 
-        return new RouteResult(steps, distance.get(end));
+        List<RouteStep> steps = new ArrayList<>();
+
+        for (int i = 0; i < states.size(); i++) {
+            State state = states.get(i);
+            String line = state.line;
+
+            if (line == null && i + 1 < states.size()) {
+                line = states.get(i + 1).line;
+            }
+
+            steps.add(new RouteStep(state.station, line));
+        }
+
+        return new RouteResult(
+                steps,
+                bestTime.get(bestEndState),
+                bestChanges.get(bestEndState)
+        );
+    }
+
+    private static class State {
+        String station;
+        String line;
+
+        State(String station, String line) {
+            this.station = station;
+            this.line = line;
+        }
+
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof State)) return false;
+
+            State other = (State) obj;
+            return Objects.equals(station, other.station) &&
+                    Objects.equals(line, other.line);
+        }
+
+        public int hashCode() {
+            return Objects.hash(station, line);
+        }
+    }
+
+    private static class Node {
+        State state;
+        double time;
+        int changes;
+
+        Node(State state, double time, int changes) {
+            this.state = state;
+            this.time = time;
+            this.changes = changes;
+        }
     }
 }
